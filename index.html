@@ -80,6 +80,15 @@
   .stars { font-size: 20px; letter-spacing: 1px; color: #ffe08a; text-shadow: 0 0 10px rgba(255, 220, 120, 0.7); }
   [hidden] { display: none !important; }
   @media (max-width: 480px) { .name { font-size: 17px; } .top-right { gap: 5px; } .top-right .chip { font-size: 12px; padding: 4px 8px; } .stars { font-size: 15px; } .pearls { font-size: 16px; padding: 3px 10px 3px 6px; } }
+  .stats { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stats span { padding: 3px 10px; border-radius: 999px; background: rgba(150, 200, 255, 0.14); border: 1px solid var(--line); }
+  .stats .okc { color: var(--good); } .stats .noc { color: #ffb0b0; } .stats .lvl { color: #ffe08a; }
+  .lvbar { width: 100%; height: 6px; border-radius: 3px; background: rgba(150, 200, 255, 0.15); overflow: hidden; }
+  .lvbar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #8ff0c8, #ffe08a); transition: width 0.4s; }
+  .levelup { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none; text-align: center;
+    font-size: clamp(30px, 6vw, 52px); font-weight: 800; color: #fff1b8; text-shadow: 0 0 24px rgba(255, 220, 120, 0.9), 0 0 8px rgba(120, 200, 255, 0.8); transition: all 0.35s ease-out; z-index: 5; }
+  .levelup.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .levelup small { display: block; font-size: 0.45em; color: #d9f2ff; margin-top: 6px; }
   .hint { font-size: 15px; color: var(--soft); text-align: center; }
   @media (prefers-reduced-motion: reduce) { .bubble { animation: none; } }
   canvas { touch-action: none; }                         /* app: finger drags the shell, no page scrolling */
@@ -97,6 +106,7 @@
   <div class="top-right"><button class="chip" id="bedBtn" type="button" aria-label="Good night, FirstGem">🌙</button><div class="stars" id="stars" aria-label="FirstGem beauty">★☆☆☆☆</div><button class="chip" id="kitty" type="button" aria-pressed="false">Change</button><div class="pearls" aria-live="polite"><span class="pearl-dot" aria-hidden="true"></span><span id="pearlCount">0</span></div></div>
 </div>
 
+<div class="levelup" id="levelup" aria-live="assertive"></div>
 <div class="dock">
   <div class="modes" role="group" aria-label="Mode">
     <button class="chip" id="mSwim" type="button" aria-pressed="false">Swim</button>
@@ -105,6 +115,8 @@
     <button class="chip" id="mTimes" type="button" aria-pressed="false">Math ×</button>
   </div>
   <div class="card" id="card">
+    <div class="stats" aria-live="polite"><span class="tmr" id="tmr">&#x23F1; 0s</span><span class="okc" id="okc">&#x2713; 0</span><span class="noc" id="noc">&#x2717; 0</span><span class="lvl" id="lvl">&#x2B50; Level 1</span></div>
+    <div class="lvbar" aria-hidden="true"><i id="lvbar"></i></div>
     <div class="col" aria-live="polite">
       <div class="row" id="rA">7</div>
       <div class="row"><span class="op" id="op">+</span><span id="rB">5</span></div>
@@ -148,6 +160,26 @@
   const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   let answer = 0, locked = false, typed = '', penalized = false;
   let beauty = store.get('fg_beauty', 1);
+  // Daddy 12/18: timer + correct/wrong (today) + level reward (every 5 right answers = level up, +3 pearls)
+  const LEVEL_EVERY = 5, LEVEL_BONUS = 3;
+  const today = new Date().toDateString();
+  let day = { date: today, ok: 0, no: 0 };   // Daddy 19:01: counts only this app opening (starts at 0 every time)
+  let level = store.get('fg_level', 1), lvProg = store.get('fg_lvprog', 0);
+  let qStart = performance.now(), qDone = false;
+  const tmrEl = document.getElementById('tmr'), okEl = document.getElementById('okc'), noEl = document.getElementById('noc');
+  const lvlEl = document.getElementById('lvl'), lvbarEl = document.getElementById('lvbar'), lvupEl = document.getElementById('levelup');
+  function showStats() {
+    okEl.textContent = '\u2713 ' + day.ok; noEl.textContent = '\u2717 ' + day.no;
+    lvlEl.textContent = '\u2B50 Level ' + level; lvbarEl.style.width = (100 * lvProg / LEVEL_EVERY) + '%';
+  }
+  function saveStats() { store.set('fg_level', level); store.set('fg_lvprog', lvProg); }
+  setInterval(() => { if (!qDone && mode !== 'swim') tmrEl.textContent = '\u23F1 ' + Math.floor((performance.now() - qStart) / 1000) + 's'; }, 250);
+  function levelUp() {
+    level += 1; lvProg = 0; pearls += LEVEL_BONUS; pearlEl.textContent = pearls; store.set('fg_pearls', pearls);
+    lvupEl.innerHTML = '\u2B50 Level ' + level + '! \u2B50<small>+' + LEVEL_BONUS + ' pearls for FirstGem</small>';
+    lvupEl.classList.add('show'); setTimeout(() => lvupEl.classList.remove('show'), 2200);
+    setTimeout(() => chime(true), 250);
+  }
 
   function showStars() {
     starsEl.textContent = '★'.repeat(beauty) + '☆'.repeat(5 - beauty);
@@ -168,6 +200,7 @@
     if (op !== '−' && b > a) [a, b] = [b, a]; // bigger number on top, like at school
     rA.textContent = a; rB.textContent = b; opEl.textContent = op;
     typed = ''; penalized = false; locked = false; showTyped();
+    qStart = performance.now(); qDone = false; tmrEl.textContent = '\u23F1 0s';
     sayEl.className = 'say'; sayEl.textContent = 'Type the answer under the line, then press ✓';
   }
 
@@ -178,12 +211,14 @@
       pearls += 1; pearlEl.textContent = pearls; store.set('fg_pearls', pearls);
       beauty = Math.min(5, beauty + 1); store.set('fg_beauty', beauty); showStars();
       ansEl.classList.add('right');
-      sayEl.className = 'say good'; sayEl.textContent = cheers[ri(0, cheers.length - 1)];
+      qDone = true; const secs_ = Math.max(1, Math.round((performance.now() - qStart) / 1000)); tmrEl.textContent = '\u23F1 ' + secs_ + 's';
+      day.ok += 1; lvProg += 1; if (lvProg >= LEVEL_EVERY) levelUp(); saveStats(); showStats();
+      sayEl.className = 'say good'; sayEl.textContent = cheers[ri(0, cheers.length - 1)] + '  (' + secs_ + 's)';
       celebrate(); chime(true);
       setTimeout(() => { ansEl.classList.remove('right'); makeQuestion(); }, 1600);
     } else {
       jf.mad = 1; jf.happy = 0;
-      if (!penalized) { beauty = Math.max(0, beauty - 1); store.set('fg_beauty', beauty); showStars(); penalized = true; }
+      if (!penalized) { beauty = Math.max(0, beauty - 1); store.set('fg_beauty', beauty); showStars(); penalized = true; day.no += 1; saveStats(); showStats(); }
       ansEl.classList.remove('wrong'); void ansEl.offsetWidth; ansEl.classList.add('wrong');
       sayEl.className = 'say mad'; sayEl.textContent = 'Oh no! FirstGem is grumpy. Try again!';
       chime(false);
@@ -215,7 +250,7 @@
     else if (e.key === 'Backspace') press('del');
     else if (e.key === 'Enter') press('ok');
   });
-  showStars();
+  showStars(); showStats();
 
   // gentle sound, only after a tap
   let actx = null;
@@ -282,7 +317,7 @@
   window.addEventListener('pointermove', (e) => { if (!shDrag) return; shDrag.moved = true;
     shPos = { fx: (e.clientX - shDrag.dx) / W, fy: (e.clientY - shDrag.dy) / H }; });
   window.addEventListener('pointerup', () => { if (shDrag && shDrag.moved) { try { localStorage.setItem('fg_shell_pos', JSON.stringify(shPos)); } catch (e) {} } shDrag = null; });
-  function homeXY() { const b = shellBox(); return { x: b.x + b.w * 0.46, y: b.y + b.h * 0.565 /* Daddy 23:28 a bit lower; 23:25: face above the blanket */ }; }
+  function homeXY() { const b = shellBox(); return { x: b.x + b.w * 0.46, y: b.y + b.h * 0.615 /* Daddy 23:28 a bit lower; 23:25: face above the blanket */ }; }
   function wakeGem() { bed.idle = 0; if (bed.state !== 'awake') { bed.state = 'awake'; bed.wakeAt = simT; const b = shellBox(); target = { x: b.x + b.w * 0.4, y: b.y - 220 * S }; targetAge = 0; } }
   window.addEventListener('pointerdown', (e) => { if (e.button !== 2 && !(e.target.closest && e.target.closest('#bedBtn'))) wakeGem(); }, true);
   { const bb_ = document.getElementById('bedBtn');                // app: tap 🌙 = go to bed, tap ☀️ = wake up
@@ -541,7 +576,7 @@
       ctx.beginPath(); bellPath(R, Hh); rimPath(R, t); ctx.closePath(); ctx.fill();
     }
     if (kitty) drawFlower(R, Hh, t);
-    if (beauty >= 3) drawTiara(R, Hh, t);
+    /* Daddy 12/18 19:06: no pearl beads on Gem's head */
 
     drawFace(R, Hh);
 
@@ -694,7 +729,7 @@
           ctx.beginPath(); ctx.moveTo(lx_, ly_); ctx.lineTo(lx_ + Math.cos(an_) * er_ * 0.22, ly_ + Math.sin(an_) * er_ * 0.22); ctx.stroke(); }
       }
       ctx.restore(); }
-    if (beauty >= 3) drawTiara(R, Hh, t);
+    /* Daddy 12/18 19:06: no pearl beads on Gem's head */
     drawSparkles(R, Hh, t);
     if (jf.mad > 0.1) drawAnger(R, Hh);
     ctx.restore();
@@ -769,7 +804,7 @@
     if (bed.lid > 0.01) { ctx.save(); ctx.globalAlpha = 0.62 * bed.lid; ctx.fillStyle = '#020814'; ctx.fillRect(0, 0, W, H); ctx.restore(); }   // Daddy 20:06: night sea while Gem sleeps (no glare, face keeps its blue)
     const sb_ = shellBox();
     const drawShell = (front) => { const a = front ? shImg.shAwF : shImg.shAwB, z = front ? shImg.shSlF : shImg.shSlB;
-      const br = bed.state === 'sleep' ? (front ? 0.40 : 0.22) + (front ? 0.14 : 0.10) * (0.5 + 0.5 * Math.sin(simT * 2 * Math.PI / 5)) : 1;   // Daddy 20:12: back of the shell dark behind sleeping Gem   // asleep: dim, breathing glow
+      const br = bed.state === 'sleep' ? 0.40 + 0.14 * (0.5 + 0.5 * Math.sin(simT * 2 * Math.PI / 5)) : 1;   // Daddy 20:12: back of the shell dark behind sleeping Gem   // asleep: dim, breathing glow
       ctx.save();
       if (!front) {                                  // Daddy 19:49: awake lid opens/closes gently with the water
         const lp = (0.5 + 0.5 * Math.sin(simT * 2 * Math.PI / 6)) * 3.999, i0 = Math.floor(lp), fr = lp - i0;
