@@ -1,6 +1,6 @@
 {
-  "name": "Josephine's FirstGem",
-  "short_name": "FirstGem",
+  "name": "OceanGemMath",
+  "short_name": "OceanGemMath",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
