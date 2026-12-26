@@ -129,6 +129,8 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   .langsw .globe { font-size: 1.05em; margin: 0 4px 0 8px; display: inline-flex; align-items: center; line-height: 1; }
   .langsw button { font: inherit; font-size: 15px; font-weight: 700; letter-spacing: .04em; padding: 6px 12px; border: 0; background: none; color: rgba(220,240,255,.6); cursor: pointer; }
   .langsw button[aria-pressed="true"] { background: rgba(77, 208, 225, .22); color: #fff; }
+  .top-right .langsw button { font-size: 13px; padding: 5px 9px; }
+  @media (max-width: 900px) { #appLang { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 60px); right: 16px; } }   /* narrow screens: switch sits just under the top bar, never pushes the bar off screen */
   .modes { gap: 6px; } .modes .chip { padding: 6px 11px; }   /* 5 mode buttons on one row */
   .hint { font-size: 15px; color: var(--soft); text-align: center; }
   @media (prefers-reduced-motion: reduce) { .bubble { animation: none; } }
@@ -136,7 +138,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   #bedBtn { font-size: 18px; padding: 4px 12px; }
   @media (min-aspect-ratio: 11/10) and (min-width: 700px) {   /* Daddy 12/17: landscape -> card on the right side */
-    .dock { left: auto; right: calc(env(safe-area-inset-right, 0px) + 16px); top: 50%; bottom: auto; transform: translateY(-50%); width: min(440px, 44vw); }
+    .dock { left: auto; right: calc(env(safe-area-inset-right, 0px) + 16px); top: calc(50% + 34px); bottom: auto; transform: translateY(-50%); width: min(440px, 44vw); max-height: calc(100vh - 84px); overflow-y: auto; }   /* Daddy 12/25 16:58: never slide up over the top bar on short windows */
   }
 </style>
 
@@ -144,7 +146,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
 
 <div class="top">
   <div class="name">OceanGemMath</div>
-  <div class="top-right"><button class="chip" id="bedBtn" type="button" aria-label="Good night, Gem">🌙</button><div class="stars" id="stars" aria-label="Gem beauty">★☆☆☆☆</div><button class="chip" id="clipBtn" type="button" aria-label="Ocean Math clips">&#x1F3AC;</button><button class="chip" id="tblBtn" type="button" aria-label="Math tables">&#x1F4D6;</button><button class="chip" id="houseBtn" type="button" aria-label="Gem's house">&#x1F3E0;</button><button class="chip" id="kitty" type="button" aria-pressed="false">Change</button><div class="pearls" aria-live="polite"><span class="pearl-dot" aria-hidden="true"></span><span id="pearlCount">0</span></div></div>
+  <div class="top-right"><div class="langsw" id="appLang" role="group" aria-label="Language"><span class="globe" aria-hidden="true">🌍</span><button type="button" data-lang="en">EN</button><button type="button" data-lang="vi">VI</button></div><button class="chip" id="bedBtn" type="button" aria-label="Good night, Gem">🌙</button><div class="stars" id="stars" aria-label="Gem beauty">★☆☆☆☆</div><button class="chip" id="clipBtn" type="button" aria-label="Ocean Math clips">&#x1F3AC;</button><button class="chip" id="tblBtn" type="button" aria-label="Math tables">&#x1F4D6;</button><button class="chip" id="houseBtn" type="button" aria-label="Gem's house">&#x1F3E0;</button><button class="chip" id="kitty" type="button" aria-pressed="false">Change</button><div class="pearls" aria-live="polite"><span class="pearl-dot" aria-hidden="true"></span><span id="pearlCount">0</span></div></div>
 </div>
 
 <div class="levelup" id="levelup" aria-live="assertive"></div>
@@ -1284,7 +1286,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   function render() {
     const o = OPS[op];
     $('tblTitle').innerHTML = '<span style="color:' + o.c + '">' + (lang === 'vi' ? o.vi : o.en) + '</span> <span style="color:' + o.c + '">' + num + '</span>';
-    $('tblLang').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false'));
+    document.querySelectorAll('.langsw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false'));   // top bar + table switch stay in step
     $('tblClose').textContent = T.close[lang]; $('tblPlay').textContent = playing ? T.stop[lang] : T.play[lang];
     [...opsEl.children].forEach((b, j) => { b.classList.toggle('on', j === op); b.textContent = SYM(OPS[j]); });
     [...numsEl.children].forEach((b, j) => { const on = j + 1 === num; b.classList.toggle('on', on); b.style.borderColor = on ? o.c : ''; b.style.color = on ? o.c : ''; });
@@ -1308,7 +1310,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
       mark(i); sayRow(rs[i], () => setTimeout(() => next(i + 1), 450)); };
     next(0);
   });
-  $('tblLang').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { stop(); lang = b.dataset.lang; try { localStorage.setItem('ohg_lang', lang); } catch (e) {} render(); }));
+  document.querySelectorAll('#tblLang button, #appLang button').forEach(b => b.addEventListener('click', () => { stop(); lang = b.dataset.lang; try { localStorage.setItem('ohg_lang', lang); } catch (e) {} render(); }));
   $('tblBtn').addEventListener('click', () => { box.hidden = false; render(); });
   $('tblClose').addEventListener('click', () => { stop(); box.hidden = true; });
   render();
