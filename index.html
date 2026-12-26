@@ -130,7 +130,11 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   .langsw button { font: inherit; font-size: 15px; font-weight: 700; letter-spacing: .04em; padding: 6px 12px; border: 0; background: none; color: rgba(220,240,255,.6); cursor: pointer; }
   .langsw button[aria-pressed="true"] { background: rgba(77, 208, 225, .22); color: #fff; }
   .top-right .langsw button { font-size: 13px; padding: 5px 9px; }
-  @media (max-width: 900px) { #appLang { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 60px); right: 16px; } }   /* narrow screens: switch sits just under the top bar, never pushes the bar off screen */
+  @media (min-width: 481px) and (max-width: 900px) { #appLang { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 60px); right: 16px; } }
+  .toprow2 { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 54px); left: 16px; display: none; gap: 6px; align-items: center; pointer-events: auto; }   /* Daddy 12/25 17:02: phone -> some top buttons move down to a 2nd row (empty sea there) */
+  .toprow2 .chip { font-size: 13px; padding: 4px 10px; }
+  .toprow2 .langsw button { font-size: 12px; padding: 4px 8px; }
+  @media (max-width: 480px) { .toprow2 { display: flex; } }   /* narrow screens: switch sits just under the top bar, never pushes the bar off screen */
   .modes { gap: 6px; } .modes .chip { padding: 6px 11px; }   /* 5 mode buttons on one row */
   .hint { font-size: 15px; color: var(--soft); text-align: center; }
   @media (prefers-reduced-motion: reduce) { .bubble { animation: none; } }
@@ -1315,6 +1319,16 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   $('tblClose').addEventListener('click', () => { stop(); box.hidden = true; });
   render();
   { const g = $('tblGlobe'), f = ['🌍', '🌎', '🌏']; let gi = 0; setInterval(() => { if (box.hidden) return; gi = (gi + 1) % 3; g.textContent = f[gi]; }, 450); }   // spinning globe
+})();
+(() => {   // Daddy 12/25 17:02: on a phone the top bar is too long -> EN|VI, clips, tables, house and Change go to a 2nd row
+  const top = document.querySelector('.top-right'), row = document.createElement('div'); row.className = 'toprow2'; document.body.appendChild(row);
+  const ids = ['appLang', 'clipBtn', 'tblBtn', 'houseBtn', 'kitty'], mq = window.matchMedia('(max-width: 480px)');
+  const place = () => {
+    if (mq.matches) ids.forEach(id => row.appendChild(document.getElementById(id)));
+    else { const bed = document.getElementById('bedBtn'), pearls = top.querySelector('.pearls');
+      top.insertBefore(document.getElementById('appLang'), bed); ['clipBtn', 'tblBtn', 'houseBtn', 'kitty'].forEach(id => top.insertBefore(document.getElementById(id), pearls)); }
+  };
+  place(); try { mq.addEventListener('change', place); } catch (e) { mq.addListener(place); }
 })();
 </script>
 </body>
