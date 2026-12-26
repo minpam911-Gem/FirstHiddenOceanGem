@@ -1000,7 +1000,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
     if (off.width !== px2) { off.width = px2; off.height = px2; }
     octx.setTransform(1, 0, 0, 1, 0, 0); octx.fillStyle = '#000'; octx.fillRect(0, 0, px2, px2);
     octx.setTransform(dpr, 0, 0, dpr, -ox * dpr, -oy * dpr);
-    const N = 60, sh = SPR.h / N, dsh = dh / N, below = dh * (1 - SPR.pivot);
+    const N = 150, sh = SPR.h / N, dsh = dh / N, below = dh * (1 - SPR.pivot);   // Daddy 12/25 17:04: thinner slices -> no stair-step / doubled tentacle edges on phones
     const first = Math.round(N * (SPR.pivot + 0.06));
     // tentacle slices, bottom first, so upper slices overlap the ones below
     const stretch = 1.35;                       // longer tentacles than the GIF
@@ -1021,7 +1021,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
       const px = (k < 0 ? jf.x - sa * yMid : CH[k][0]) + ca * wave, py = (k < 0 ? jf.y + ca * yMid : CH[k][1]) + sa * wave;
       octx.save(); octx.translate(px, py); octx.rotate(ang);
       const hh = (k < 0 ? dsh : dsh * stretch);
-      octx.drawImage(sheet, sx, sy + i * sh, SPR.w, sh, -dw / 2, -hh / 2 - 1.8, dw, hh + 3.6);
+      octx.drawImage(sheet, sx, sy + i * sh, SPR.w, sh, -dw / 2, -hh / 2 - 0.8, dw, hh + 1.6);
       octx.restore();
     }
     { octx.save(); octx.translate(jf.x, jf.y); octx.rotate(jf.a);     // Daddy 19:49: ombre tail like the desktop Gem
