@@ -150,7 +150,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
 
 <div class="top">
   <div class="name">OceanGemMath</div>
-  <div class="top-right"><div class="langsw" id="appLang" role="group" aria-label="Language"><span class="globe" aria-hidden="true">🌍</span><button type="button" data-lang="en">EN</button><button type="button" data-lang="vi">VI</button></div><button class="chip" id="bedBtn" type="button" aria-label="Good night, Gem">🌙</button><div class="stars" id="stars" aria-label="Gem beauty">★☆☆☆☆</div><button class="chip" id="clipBtn" type="button" aria-label="Ocean Math clips">&#x1F3AC;</button><button class="chip" id="tblBtn" type="button" aria-label="Math tables">&#x1F4D6;</button><button class="chip" id="houseBtn" type="button" aria-label="Gem's house">&#x1F3E0;</button><button class="chip" id="kitty" type="button" aria-pressed="false">Change</button><div class="pearls" aria-live="polite"><span class="pearl-dot" aria-hidden="true"></span><span id="pearlCount">0</span></div></div>
+  <div class="top-right"><div class="langsw" id="appLang" role="group" aria-label="Language"><span class="globe" aria-hidden="true">🌍</span><button type="button" data-lang="en">EN</button><button type="button" data-lang="vi">VI</button></div><button class="chip" id="bedBtn" type="button" aria-label="Good night, Gem">☀️</button><div class="stars" id="stars" aria-label="Gem beauty">★☆☆☆☆</div><button class="chip" id="clipBtn" type="button" aria-label="Ocean Math clips">&#x1F3AC;</button><button class="chip" id="tblBtn" type="button" aria-label="Math tables">&#x1F4D6;</button><button class="chip" id="houseBtn" type="button" aria-label="Gem's house">&#x1F3E0;</button><button class="chip" id="kitty" type="button" aria-pressed="false">Change</button><div class="pearls" aria-live="polite"><span class="pearl-dot" aria-hidden="true"></span><span id="pearlCount">0</span></div></div>
 </div>
 
 <div class="levelup" id="levelup" aria-live="assertive"></div>
@@ -669,7 +669,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   window.addEventListener('pointerdown', (e) => { if (e.button !== 2 && !(e.target.closest && e.target.closest('#bedBtn'))) wakeGem(); }, true);
   { const bb_ = document.getElementById('bedBtn');                // app: tap 🌙 = go to bed, tap ☀️ = wake up
     bb_.addEventListener('click', (e) => { e.stopPropagation(); if (bed.state === 'awake') bed.state = 'home'; else wakeGem(); });
-    setInterval(() => { const t_ = bed.state === 'awake' ? '🌙' : '☀️'; if (bb_.textContent !== t_) { bb_.textContent = t_; bb_.setAttribute('aria-label', bed.state === 'awake' ? 'Good night, Gem' : 'Wake up, Gem'); } }, 300); } window.addEventListener('keydown', wakeGem, true);
+    setInterval(() => { const t_ = bed.state === 'awake' ? '☀️' : '🌙';   /* Daddy 12/25 17:07: icon shows Gem's state (awake = sun, asleep = moon) */ if (bb_.textContent !== t_) { bb_.textContent = t_; bb_.setAttribute('aria-label', bed.state === 'awake' ? 'Good night, Gem' : 'Wake up, Gem'); } }, 300); } window.addEventListener('keydown', wakeGem, true);
   // Daddy 19:54: right-click -> Gem goes home to sleep (right-click again or any left click wakes her)
   window.addEventListener('contextmenu', (e) => { e.preventDefault(); if (bed.state === 'awake') { bed.state = 'home'; } else { wakeGem(); } });
   const dockEl = document.querySelector('.dock');
