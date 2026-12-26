@@ -669,7 +669,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   window.addEventListener('pointerdown', (e) => { if (e.button !== 2 && !(e.target.closest && e.target.closest('#bedBtn'))) wakeGem(); }, true);
   { const bb_ = document.getElementById('bedBtn');                // app: tap 🌙 = go to bed, tap ☀️ = wake up
     bb_.addEventListener('click', (e) => { e.stopPropagation(); if (bed.state === 'awake') bed.state = 'home'; else wakeGem(); });
-    setInterval(() => { const t_ = bed.state === 'awake' ? '☀️' : '🌙';   /* Daddy 12/25 17:07: icon shows Gem's state (awake = sun, asleep = moon) */ if (bb_.textContent !== t_) { bb_.textContent = t_; bb_.setAttribute('aria-label', bed.state === 'awake' ? 'Good night, Gem' : 'Wake up, Gem'); } }, 300); } window.addEventListener('keydown', wakeGem, true);
+    setInterval(() => { const t_ = bed.state === 'awake' ? '☀️' : '🌙';   /* Daddy 12/25 17:07: icon shows Gem's state (awake = sun, asleep = moon) */ if (bb_.textContent !== t_) { bb_.innerHTML = bed.state === 'awake' ? t_ : '<span style="display:inline-block;filter:saturate(0.4) brightness(1.3) drop-shadow(0 0 5px rgba(255,245,200,.85))">' + t_ + '</span>';   /* Daddy 17:13: moonlight pale soft yellow, not loud yellow */ bb_.setAttribute('aria-label', bed.state === 'awake' ? 'Good night, Gem' : 'Wake up, Gem'); } }, 300); } window.addEventListener('keydown', wakeGem, true);
   // Daddy 19:54: right-click -> Gem goes home to sleep (right-click again or any left click wakes her)
   window.addEventListener('contextmenu', (e) => { e.preventDefault(); if (bed.state === 'awake') { bed.state = 'home'; } else { wakeGem(); } });
   const dockEl = document.querySelector('.dock');
