@@ -82,6 +82,8 @@
   @media (max-width: 480px) { .name { font-size: 17px; } .top-right { gap: 5px; } .top-right .chip { font-size: 12px; padding: 4px 8px; } .stars { font-size: 15px; } .pearls { font-size: 16px; padding: 3px 10px 3px 6px; } }
   .stats { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .stats span { padding: 3px 10px; border-radius: 999px; background: rgba(150, 200, 255, 0.14); border: 1px solid var(--line); }
+  @media (max-width: 480px) { .stats { gap: 4px; font-size: 14px; } .stats span { padding: 3px 7px; white-space: nowrap; } }   /* small iPhones: the card no longer runs off the right edge */
+  @media (max-width: 389px) { .stats { gap: 3px; font-size: 12px; } .stats span { padding: 3px 5px; } }
   .stats .okc { color: var(--good); } .stats .noc { color: #ffb0b0; } .stats .lvl { color: #ffe08a; }
   .lvbar { width: 100%; height: 6px; border-radius: 3px; background: rgba(150, 200, 255, 0.15); overflow: hidden; }
   .lvbar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #8ff0c8, #ffe08a); transition: width 0.4s; }
@@ -274,6 +276,12 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
     get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   };
+  // Daddy 12/27: the kid's recorded voice belongs to the paid plan; the free app keeps the soft chime and the music box.
+  // ?han = Josephine's own copy; a device that already played before this update keeps the voice.
+  let voicePass = store.get('fg_voice', null);
+  if (/[?&]han\b/.test(location.search)) voicePass = 1;
+  else if (voicePass === null) voicePass = ['fg_beauty', 'fg_pearls', 'fg_lvprog'].some((k) => store.get(k, null) !== null) ? 1 : 0;
+  store.set('fg_voice', voicePass);
   let pearls = store.get('fg_pearls', 0);
   let mode = store.get('fg_mode', 'easy');
   const pearlEl = document.getElementById('pearlCount');
@@ -376,6 +384,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   }
 
   function press(k) {
+    if (voicePass && !actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); voxLoad(); } catch (e) {} }   // recorded cheers ready before the first right answer
     if (typeof wakeGem === 'function') wakeGem();
     if (locked) return;
     if (k === 'del') typed = typed.slice(0, -1);
@@ -430,7 +439,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
       try { const pr = actx.decodeAudioData(b64buf(VOX[k]), b => { voxBuf[k] = b; }, () => {}); if (pr && pr.then) pr.then(b => { voxBuf[k] = b; }).catch(() => {}); } catch (e) {} });
   }
   function voice(txt, happy) {
-    if (!sndOn) return;
+    if (!sndOn || !voicePass) return;
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state !== 'running') actx.resume();
       voxLoad();
@@ -1279,7 +1288,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
     const o = OPS[op];
     $('tblTitle').innerHTML = '<span style="color:' + o.c + '">' + (lang === 'vi' ? o.vi : o.en) + '</span> <span style="color:' + o.c + '">' + num + '</span>';
     document.querySelectorAll('.langsw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false'));   // top bar + table switch stay in step
-    $('ebNote').innerHTML = lang === 'vi' ? '<b>Phụ huynh:</b> Early Bird 6 tháng đầu. Mua gói năm từ 01/01 đến 30/06/2027 thì mỗi lần gia hạn vẫn giữ giá $9.99. Ưu đãi này chỉ mở một lần. Sắp mở bán.' : '<b>For parents:</b> Early Bird, first 6 months. Buy a yearly pass from Jan 1 to Jun 30, 2027 and keep the $9.99 price every time you renew. Offered one time only. On sale soon.';   // Daddy 12/27
+    $('ebNote').innerHTML = lang === 'vi' ? '<b>Phụ huynh:</b> Early Bird 6 tháng đầu. Mua gói năm từ 01/01 đến 30/06/2027 thì mỗi lần gia hạn vẫn giữ giá $9.99. Ưu đãi này chỉ mở một lần. Tiếng bạn nhỏ reo mừng khi bé làm đúng có trong gói này. Sắp mở bán.' : '<b>For parents:</b> Early Bird, first 6 months. Buy a yearly pass from Jan 1 to Jun 30, 2027 and keep the $9.99 price every time you renew. Offered one time only. The pass also unlocks a real child\'s cheers for every right answer. On sale soon.';   // Daddy 12/27
     $('tblClose').textContent = T.close[lang]; $('tblPlay').textContent = playing ? T.stop[lang] : T.play[lang];
     [...opsEl.children].forEach((b, j) => { b.classList.toggle('on', j === op); b.textContent = SYM(OPS[j]); });
     [...numsEl.children].forEach((b, j) => { const on = j + 1 === num; b.classList.toggle('on', on); b.style.borderColor = on ? o.c : ''; b.style.color = on ? o.c : ''; });
