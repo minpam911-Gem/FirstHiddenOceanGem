@@ -676,12 +676,24 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   const sheet = new Image(); let sheetOk = false;
   sheet.onload = () => { sheetOk = true; }; sheet.src = document.getElementById('gemSheetData').textContent.trim();
   const SPR = { w: 276, h: 460, cols: 12, n: 122, frameDur: 6.2 / 122, pivot: 0.275, rim: 0.365, shut: 80 };   // Josephine's v1 (Daddy 12/28): one slow breath per loop, rim curls up, tail tip says hi
-  const SOFT = 24, softA = new Float64Array(SOFT + 1); let softOn = false;   // water-soft tail: every piece relaxes toward the piece above it
-  const softStep = (h) => { if (!softOn || Math.abs(softA[0] - jf.a) > 1) { softA.fill(jf.a); softOn = true; }
-    const q = Math.max(1, Math.ceil(h / 0.008)), a0 = softA[0];
-    for (let k = 1; k <= q; k++) { softA[0] = a0 + (jf.a - a0) * k / q;
-      for (let i = SOFT; i > 0; i--) softA[i] += (softA[i - 1] - softA[i]) * (1 - Math.exp(-(h / q) / (1.5 * (Math.pow(i / SOFT, 1.3) - Math.pow((i - 1) / SOFT, 1.3))))); } };
-  const softAt = (d) => { const x = Math.max(0, Math.min(1, d)) * SOFT, i = Math.min(SOFT - 1, Math.floor(x)); return softA[i] + (softA[i + 1] - softA[i]) * (x - i); };
+  // Daddy 12/28: one swim for the whole Ocean - the website jelly's own. She pushes softly and glides, turns with inertia,
+  // and the tail follows the path her body took through the water (nothing swings or pulls it).
+  const TN = 44, TX = [], TY = [], TH = new Float64Array(TN + 1), STR = 1.05;
+  const tailStep = (h) => { const dh = 410 * S * bed.sc, dn = (SPR.rim - SPR.pivot) * dh, seg = dh * (1 - SPR.rim) * STR / TN, sl = bed.state === 'sleep';
+    const x0 = jf.x - Math.sin(jf.a) * dn, y0 = jf.y + Math.cos(jf.a) * dn, keep = Math.exp(-h * (sl ? 1.6 : 0.07));
+    if (!TX.length || Math.hypot(x0 - TX[0], y0 - TY[0]) > dh * 0.6) for (let i = 0; i <= TN; i++) { TX[i] = x0 - Math.sin(jf.a) * seg * i; TY[i] = y0 + Math.cos(jf.a) * seg * i; }
+    TX[0] = x0; TY[0] = y0; TH[0] = jf.a;
+    for (let i = 1; i <= TN; i++) { const g = Math.atan2(TX[i - 1] - TX[i], TY[i] - TY[i - 1]), m2 = 0.010 + 0.040 * Math.min(1, i / 9);
+      let e = g - TH[i - 1]; e = Math.atan2(Math.sin(e), Math.cos(e)) * keep; e = Math.max(-m2, Math.min(m2, e));
+      TH[i] = TH[i - 1] + e; TX[i] = TX[i - 1] - Math.sin(TH[i]) * seg; TY[i] = TY[i - 1] + Math.cos(TH[i]) * seg; } };
+  const tailAt = (d) => { const x = Math.max(0, Math.min(1, d)) * TN, i = Math.min(TN - 1, Math.floor(x)), f = x - i; let a = 0, w = 0;
+    for (let q = -3; q <= 4; q++) { const k = Math.max(0, Math.min(TN, i + q)), z = Math.exp(-(q - f) * (q - f) / 5); a += z * TH[k]; w += z; }
+    return [TX[i] + (TX[i + 1] - TX[i]) * f, TY[i] + (TY[i + 1] - TY[i]) * f, a / w]; };
+  // the picture between two drawn frames: motion stays smooth at the slow, silent pace
+  const cell = document.createElement('canvas'), cctx = cell.getContext('2d'); cell.width = SPR.w; cell.height = SPR.h;
+  const setCell = (fp) => { const a = Math.floor(fp) % SPR.n, b = (a + 1) % SPR.n, m = fp - Math.floor(fp);
+    const dr = (k, al) => { cctx.globalAlpha = al; cctx.drawImage(sheet, (k % SPR.cols) * SPR.w, Math.floor(k / SPR.cols) * SPR.h, SPR.w, SPR.h, 0, 0, SPR.w, SPR.h); };
+    dr(a, 1); if (m > 0.02) dr(b, m); cctx.globalAlpha = 1; };
   let gifT = 0;
   const hist = [];
   const poseAt = (lag) => hist.length ? hist[Math.max(0, hist.length - 1 - Math.round(lag * 60))] : jf;
@@ -746,7 +758,6 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   cv.addEventListener('pointerdown', (e) => { target = { x: e.clientX, y: e.clientY }; targetAge = 0; });
 
   function step(t, h) {
-    softStep(h);
     // real jellies move only by pulsing: a quick squeeze pushes the body along its own axis, then it glides and slows
     const period = target ? 2.6 : 3.4;
     jf.phase += h / period; if (jf.phase >= 1) jf.phase -= 1;
@@ -768,9 +779,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
     bed.idle += h;
     if (bed.state === 'awake' && bed.idle > IDLE_SLEEP) bed.state = 'home';
     const hm = homeXY();
-    if (bed.state === 'home') { target = { x: hm.x, y: hm.y - 60 * S }; targetAge = 0;
-      jf.x += (hm.x - jf.x) * Math.min(1, h * 0.7); jf.y += (hm.y - jf.y) * Math.min(1, h * 0.7);   // Daddy 20:03: drifts home in a few seconds
-      if (Math.hypot(hm.x - jf.x, hm.y - jf.y) < 140 * S) bed.state = 'sleep'; }
+    if (bed.state === 'home') target = null;
     const dH_ = Math.hypot(hm.x - jf.x, hm.y - jf.y);
     const scT = bed.state === 'sleep' ? 0.5 : (bed.state === 'home' ? 0.5 + 0.35 * Math.min(1, Math.max(0, (dH_ - 60 * S) / (380 * S))) : 1);   // Daddy 23:23: shrinks as she nears the bed
     bed.sc += (scT - bed.sc) * Math.min(1, h * (bed.state === 'awake' ? 1.5 : 3.0));
@@ -779,43 +788,55 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
       jf.x += (hm.x - jf.x) * Math.min(1, h * 1.5); jf.y += (hm.y - jf.y) * Math.min(1, h * 1.5);
       jf.vx = 0; jf.vy = 0; let dS = -0.48 - jf.a; dS = Math.atan2(Math.sin(dS), Math.cos(dS)); jf.a += dS * Math.min(1, h * 0.8);
       hist.push({ x: jf.x, y: jf.y, a: jf.a }); if (hist.length > 150) hist.shift();
-      jf.nextBlink = 99; jf.blink = 1;
+      jf.nextBlink = 99; jf.blink = 1; jf.sp = jf.pw = jf.av = 0; jf.hp = null; tailStep(h);
       return;
     }
-    if (bed.state === 'awake' && simT - (bed.wakeAt ?? -99) < 3) { jf.y -= 90 * S * h; if (jf.vy > 0) jf.vy = 0; }   // Daddy 12/17: wake -> float UP out of the lid, never down through the bottom
+    if (bed.state === 'awake' && simT - (bed.wakeAt ?? -99) < 3) jf.y -= 110 * S * h * Math.sin(Math.PI * (simT - bed.wakeAt) / 3);   // Daddy 12/17: wake -> float UP out of the lid, never down through the bottom
     wanderT -= h;
     const lowY = seaBottom();
     if (!wander || wanderT <= 0 || Math.hypot(wander.x - jf.x, wander.y - jf.y) < 80 * S) {
       wander = (() => { const r_ = mode === 'swim' ? null : dockEl.getBoundingClientRect(), mx_ = Math.min(W * 0.36, 170 * S), top_ = 70 * S + 110 * S, bot_ = H - 150 * S;   // Daddy 12/17: roam to every edge, keep clear of the card
         let best_ = null, bd_ = -1;
-        for (let k = 0; k < 12; k++) { const c_ = { x: mx_ + Math.random() * (W - 2 * mx_), y: top_ + Math.random() * Math.max(10, bot_ - top_) };
+        for (let k = 0; k < 40; k++) { const c_ = { x: mx_ + Math.random() * (W - 2 * mx_), y: top_ + Math.random() * Math.max(10, bot_ - top_) };
           if (r_ && c_.x > r_.left - 170 * S && c_.x < r_.right + 60 * S && c_.y > r_.top - 260 * S && c_.y < r_.bottom + 60 * S) continue;
-          const d_ = Math.hypot(c_.x - jf.x, c_.y - jf.y); if (d_ > bd_) { bd_ = d_; best_ = c_; } }
+          const q_ = Math.atan2(c_.x - jf.x, jf.y - c_.y) - jf.a, d_ = Math.hypot(c_.x - jf.x, c_.y - jf.y) * (0.12 + Math.pow(0.5 + 0.5 * Math.cos(q_), 1.6)); if (d_ > bd_) { bd_ = d_; best_ = c_; } }
         return best_ || { x: W * 0.3, y: H * 0.4 }; })();
-      wanderT = 12 + Math.random() * 10;
+      wanderT = 24 + Math.random() * 12;
     }
     const goal = target ? { x: target.x, y: Math.min(target.y + 60 * S, lowY) } : wander;
     const dx = goal.x - jf.x, dy = goal.y - jf.y, dist = Math.hypot(dx, dy);
 
-    // steer by slowly tilting the body; turning happens mostly while gliding, not mid-squeeze
-    const goingDown = false;   // Daddy 19:20: swim 360
-    let want = goingDown ? Math.sign(dx || 1) * 0.5 : Math.atan2(dx, -dy);
-    if (dist < 60 * S) want = 0.12 * Math.sin(t * 0.25);
-    if (jf.y > lowY + 40 * S) want = 0;                      // too low: point up and swim
-    // Daddy 19:20: no tilt limit, swims 360
-    let dA_ = want - jf.a; dA_ = Math.atan2(Math.sin(dA_), Math.cos(dA_));
-    jf.a += Math.max(-0.42 * h, Math.min(0.42 * h, dA_ * (1 - Math.exp(-h / 2.0)))) * (1 - 0.5 * jf.c);   // Daddy 12/22: turns like Gem PC (360, smooth)
-
-    let power = (target ? 0.09 : 0.06) * (1 + jf.happy * 0.5) * (jf.burst ? 1.9 : 1.0);   // Gem PC: the strong pulses push much harder
-    if (goingDown && jf.y < lowY) power *= 0.25;              // to go down: pulse softly and sink
-    if (dist < 60 * S) power *= 0.35;                          // arrived: idle gentle pulses
-    if (jf.y < H * 0.22) { power *= 0.1; jf.vy += 0.006 * S; }   // near the surface: stop pushing up, drift down
-    const push = power * S * thrust;
-    jf.vx += Math.sin(jf.a) * push;
-    jf.vy += -Math.cos(jf.a) * push + (goingDown ? 0.012 : 0.0035) * S;
-    // keep inside the screen softly
-    { const e_ = Math.min(W * 0.3, 135 * S), k_ = 0.05 * S; if (jf.x < e_) jf.vx += k_ * Math.min(1, (e_ - jf.x) / (40 * S)); if (jf.x > W - e_) jf.vx -= k_ * Math.min(1, (jf.x - W + e_) / (40 * S)); }   // the whole bell stays on screen
-    jf.vx *= 0.976; jf.vy *= 0.976; jf.x += jf.vx; jf.y += jf.vy;
+    // Daddy 12/28: the website swim (push out softly, glide, turn with inertia)
+    const L = 410 * S, fp_ = (gifT / SPR.frameDur) % SPR.n, sq = fp_ >= 46 && fp_ < 74 ? Math.PI / 2 * Math.sin(Math.PI * (fp_ - 46) / 28) / 28 : 0;   // one squeeze adds up to 1
+    const dph = h * (jf.burst ? 1.8 : 1) / SPR.frameDur, home_ = bed.state === 'home';
+    jf.av = jf.av || 0; jf.pw = jf.pw || 0; jf.sp = jf.sp || 0;
+    const pushW = (k) => { jf.pw += L * k * sq * dph; const g = jf.pw * (1 - Math.exp(-h / 0.9)); jf.pw -= g; jf.sp += g + 0.028 * L * h; jf.sp *= Math.pow(0.989, h * 60); };   // soft push, long glide, never quite still
+    let wall = false;
+    const roll = () => { const c = jf.sp / ((wall ? 0.36 : 0.55) * L); jf.av = Math.max(-c, Math.min(c, jf.av)); jf.a += jf.av * h; };   // she turns only while she moves: no spinning on the spot, nothing sweeps the tail
+    const wrap = (q) => Math.atan2(Math.sin(q), Math.cos(q));
+    if (home_) {      // she swims to a spot above the shell on her own strokes, then sinks in; nothing pulls her
+      const G = jf.hp || (jf.hp = { t0: t, sink: 0, vx: 0, vy: 0, w: 0.2, dw: 1e9 }), wx = hm.x - L * 0.06, wy = Math.max(L * 0.25, hm.y - L * 0.55), ex = wx - jf.x, ey = wy - jf.y, dw = Math.hypot(ex, ey);
+      const nr = G.sink ? 1 : Math.max(0, Math.min(1, 0.55 * (1 - (dw - L * 0.5) / (L * 0.7)))), o1 = wrap(Math.atan2(ex, -ey) - jf.a) * (1 - nr) + wrap(-0.32 - jf.a) * nr;
+      jf.av += (Math.max(-0.48, Math.min(0.48, o1 * 0.7)) - jf.av) * Math.min(1, h * 1.3); roll();
+      pushW(0.50 * (1 - 0.8 * nr)); const mvx = Math.sin(jf.a) * jf.sp, mvy = -Math.cos(jf.a) * jf.sp;
+      if (!G.sink) { jf.x += mvx * h; jf.y += mvy * h; const past = dw < L * 1.2 && dw > G.dw + 0.05; G.dw = dw; if (dw < L * 0.5 || past || t - G.t0 > 24) { G.sink = 1; G.vx = mvx; G.vy = mvy; jf.sp = 0; jf.pw = 0; } }
+      else { G.w = Math.min(1.35, G.w + h * 0.7); G.vx += ((hm.x - jf.x) * G.w * G.w - 2 * G.w * G.vx) * h; G.vy += ((hm.y - jf.y) * G.w * G.w - 2 * G.w * G.vy) * h; jf.x += G.vx * h; jf.y += G.vy * h;
+        if (Math.hypot(hm.x - jf.x, hm.y - jf.y) < 12 && Math.hypot(G.vx, G.vy) < 20) { jf.av = 0; bed.state = 'sleep'; } }
+    } else {
+      jf.hp = null;
+      let want = dist < 60 * S ? 0.12 * Math.sin(t * 0.25) : Math.atan2(dx, -dy) + (target ? 0.15 : 0.42) * Math.sin(t * 0.37) + 0.2 * Math.sin(t * 0.21 + 1.3);
+      if (jf.y > lowY + 40 * S) want = 0;
+      const ax = Math.min(W * 0.40, L * 0.58), ay = Math.min(H * 0.34, L * 0.62), ab = Math.min(H * 0.34, L * 0.72), vx_ = Math.sin(jf.a), vy_ = -Math.cos(jf.a);   // she sees the glass coming and curves away by herself
+      if ((jf.x < ax && vx_ < 0) || (jf.x > W - ax && vx_ > 0) || (jf.y < ay && vy_ < 0) || (jf.y > H - ab && vy_ > 0)) wall = true;
+      if (wall) want = Math.atan2(W / 2 - jf.x, jf.y - H * 0.5);
+      const wm = wall ? Math.min(0.5, jf.sp / (0.38 * L)) : Math.min(target ? 0.40 : 0.30, jf.sp / (0.6 * L)), wv = Math.max(-wm, Math.min(wm, wrap(want - jf.a) * 0.4));
+      jf.av += (wv - jf.av) * Math.min(1, h * 1.2); roll();
+      pushW((target ? 0.50 : 0.36) * (1 + jf.happy * 0.3) * (jf.burst ? 1.25 : 1) * (dist < 60 * S ? 0.35 : 1));
+      jf.x += Math.sin(jf.a) * jf.sp * h; jf.y -= Math.cos(jf.a) * jf.sp * h;
+      const m = Math.min(W * 0.27, L * 0.30), mt = Math.min(H * 0.3, L * 0.46), mb = Math.min(H * 0.3, L * 0.45), k = Math.min(1, h * 1.4);   // soft glass at the edges of the screen
+      if (jf.x < m) jf.x += (m - jf.x) * k; if (jf.x > W - m) jf.x += (W - m - jf.x) * k; if (jf.y < mt) jf.y += (mt - jf.y) * k * 0.6; if (jf.y > H - mb) jf.y += (H - mb - jf.y) * k;
+    }
+    tailStep(h);
     hist.push({ x: jf.x, y: jf.y, a: jf.a }); if (hist.length > 150) hist.shift();
     jf.happy = Math.max(0, jf.happy - h * 0.45);
     jf.mad = Math.max(0, jf.mad - h * 0.3);
@@ -1001,11 +1022,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
     const stretch = 1.05;                       // longer tentacles than the GIF
     const yFirst = -dh * SPR.pivot + first * dsh, tail = (N - first) * dsh * stretch;
     const CH = [];                                   // Daddy 19:55: chained tail (no gaps when swimming straight), angles lag with the water
-    { let cx = jf.x - Math.sin(jf.a) * yFirst, cy = jf.y + Math.cos(jf.a) * yFirst; const hs = dsh * stretch;
-      for (let k = 0; k < N - first; k++) { const dd = Math.max(0, Math.min(1, ((k + 0.5) * hs) / tail));
-        const a = softAt(dd);
-        cx += -Math.sin(a) * hs * 0.5; cy += Math.cos(a) * hs * 0.5; CH[k] = [cx, cy, a];
-        cx += -Math.sin(a) * hs * 0.5; cy += Math.cos(a) * hs * 0.5; } }
+    for (let k = 0; k < N - first; k++) CH[k] = tailAt((k + 0.5) / (N - first));
     for (let i = N - 1; i >= first - 3; i--) {
       const k = i - first;
       const yMid = k < 0 ? yFirst + (k + 0.5) * dsh : yFirst + (k + 0.5) * dsh * stretch;
@@ -1016,7 +1033,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
       const px = (k < 0 ? jf.x - sa * yMid : CH[k][0]) + ca * wave, py = (k < 0 ? jf.y + ca * yMid : CH[k][1]) + sa * wave;
       octx.save(); octx.translate(px, py); octx.rotate(ang);
       const hh = (k < 0 ? dsh : dsh * stretch);
-      octx.drawImage(sheet, sx, sy + i * sh, SPR.w, sh, -dw / 2, -hh / 2 - 0.8, dw, hh + 1.6);
+      { const ov = Math.min(1.6, hh * 0.7), so = ov * sh / hh, s0 = Math.max(0, i * sh - so), s1 = Math.min(SPR.h, (i + 1) * sh + so); octx.drawImage(cell, 0, s0, SPR.w, s1 - s0, -dw / 2, -hh / 2 - (i * sh - s0) * hh / sh, dw, (s1 - s0) * hh / sh); }
       octx.restore();
     }
     if (false) { octx.save(); octx.translate(jf.x, jf.y); octx.rotate(jf.a);     // new art has its own pink tail  // Daddy 19:49: ombre tail like the desktop Gem
@@ -1027,7 +1044,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
       octx.globalCompositeOperation = 'source-over'; octx.restore(); }
     // the bell in one crisp piece on top
     octx.save(); octx.translate(jf.x, jf.y); octx.rotate(jf.a);
-    octx.drawImage(sheet, sx, sy, SPR.w, first * sh, -dw / 2, -dh * SPR.pivot, dw, first * dsh + 0.5);
+    octx.drawImage(cell, 0, 0, SPR.w, first * sh, -dw / 2, -dh * SPR.pivot, dw, first * dsh + 0.5);
     octx.restore();
     if (false) { octx.save(); octx.translate(jf.x, jf.y); octx.rotate(jf.a);     // no frog-leg corners any more  // Daddy 12/22 19:31: soften the 2 "frog-leg" corners (rim flaring out at both sides)
       const gx = octx.createLinearGradient(-dw / 2, 0, dw / 2, 0);
@@ -1054,8 +1071,8 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   }
 
   function drawSpriteGem(t) {
-    const f = bed.lid > 0.45 ? SPR.shut : Math.floor(gifT / SPR.frameDur) % SPR.n;   // asleep = her own closed-eyes picture
-    const sx = (f % SPR.cols) * SPR.w, sy = Math.floor(f / SPR.cols) * SPR.h;
+    setCell(bed.lid > 0.45 ? SPR.shut : (gifT / SPR.frameDur) % SPR.n);   // asleep = her own closed-eyes picture
+    const sx = 0, sy = 0;
     const dh = 410 * S * bed.sc, dw = dh * SPR.w / SPR.h;
     const R = dw * 0.42, Hh = dh * 0.35;
     // black background disappears with screen blending, only the glowing jelly stays
@@ -1160,10 +1177,12 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   function frame(now) {
     acc += Math.min(0.1, (now - last) / 1000); last = now;
     let guard = 0; while (acc >= h && guard++ < 8) { simT += h; step(simT, h); acc -= h; }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';   // Son 12/28: a clean sea every frame (no white trails near the shell)
     drawSea(simT);
     if (bed.lid > 0.01) { ctx.save(); ctx.globalAlpha = 0.62 * bed.lid; ctx.fillStyle = '#020814'; ctx.fillRect(0, 0, W, H); ctx.restore(); }   // Daddy 20:06: night sea while Gem sleeps (no glare, face keeps its blue)
     const sb_ = shellBox();
-    const drawShell = (front) => { const a = front ? shImg.shAwF : shImg.shAwB, z = front ? shImg.shSlF : shImg.shSlB;
+    const drawShell = (front) => { const a = front ? shImg.shAwF : shImg.shAwB, z = front ? shImg.shAwF : shImg.shAwB;   // Daddy 12/28: asleep = the same whole shell, dimmed (the old night pictures were cut in two)
+     
       const br = bed.state === 'sleep' ? 0.40 + 0.14 * (0.5 + 0.5 * Math.sin(simT * 2 * Math.PI / 5)) : 1;
       if (house === 'fashion') { const im_ = front ? hsImg.F : hsImg.B; ctx.save(); ctx.globalAlpha = Math.max(0.55, br); if (im_.complete) ctx.drawImage(im_, sb_.x, sb_.y, sb_.w, sb_.h); ctx.restore(); return; }   // Daddy 20:12: back of the shell dark behind sleeping Gem   // asleep: dim, breathing glow
       ctx.save();
