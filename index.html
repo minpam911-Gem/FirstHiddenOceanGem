@@ -693,7 +693,14 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   const cell = document.createElement('canvas'), cctx = cell.getContext('2d'); cell.width = SPR.w; cell.height = SPR.h;
   const setCell = (fp) => { const a = Math.floor(fp) % SPR.n, b = (a + 1) % SPR.n, m = fp - Math.floor(fp);
     const dr = (k, al) => { cctx.globalAlpha = al; cctx.drawImage(sheet, (k % SPR.cols) * SPR.w, Math.floor(k / SPR.cols) * SPR.h, SPR.w, SPR.h, 0, 0, SPR.w, SPR.h); };
-    dr(a, 1); if (m > 0.02) dr(b, m); cctx.globalAlpha = 1; };
+    dr(a, 1); if (m > 0.02) dr(b, m); cctx.globalAlpha = 1; if (fp === SPR.shut) lashes(); };
+  // Daddy 12/30: asleep = a few long soft lashes on her closed eyes (x, y, tip x, tip y, bend) - left eye, the right one is its mirror
+  const LASH = [[88.6, 100.6, 79.4, 104.6, 1.6], [92.4, 102.4, 84.6, 109.6, 1.8], [97.0, 103.8, 91.4, 112.2, 1.7], [102.2, 104.4, 99.0, 112.6, 1.2]];
+  const lashes = () => { cctx.save(); cctx.strokeStyle = 'rgba(14,20,72,.95)'; cctx.lineCap = 'round';
+    for (const sd of [1, -1]) for (const l of LASH) { const X = (v) => sd > 0 ? v : 275 - v, mx = (l[0] + l[2]) / 2 + 0.2, my = (l[1] + l[3]) / 2 + l[4];
+      const at = (u, i, m_) => (1 - u) * (1 - u) * l[i] + 2 * u * (1 - u) * m_ + u * u * l[i + 2];
+      for (let q = 0; q < 8; q++) { const a = q / 8, b = (q + 1) / 8; cctx.lineWidth = 1.7 - 1.05 * a; cctx.beginPath(); cctx.moveTo(X(at(a, 0, mx)), at(a, 1, my)); cctx.lineTo(X(at(b, 0, mx)), at(b, 1, my)); cctx.stroke(); } }
+    cctx.restore(); };
   let gifT = 0;
   const hist = [];
   const poseAt = (lag) => hist.length ? hist[Math.max(0, hist.length - 1 - Math.round(lag * 60))] : jf;
@@ -1044,7 +1051,14 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
       octx.globalCompositeOperation = 'source-over'; octx.restore(); }
     // the bell in one crisp piece on top
     octx.save(); octx.translate(jf.x, jf.y); octx.rotate(jf.a);
-    octx.drawImage(cell, 0, 0, SPR.w, first * sh, -dw / 2, -dh * SPR.pivot, dw, first * dsh + 0.5);
+    if (bed.lid < 0.02) octx.drawImage(cell, 0, 0, SPR.w, first * sh, -dw / 2, -dh * SPR.pivot, dw, first * dsh + 0.5);
+    else {   // Daddy 12/30: asleep, the two sides of the umbrella beside her face rise and sink with the swell (a little late, the edge most of all); ears and face stay still
+      const ys = SPR.h * 0.17, hs = first * sh - ys, y0 = -dh * SPR.pivot, ty = ys * dh / SPR.h, th = first * dsh + 0.5 - ty, nC = 69, cw = SPR.w / nC, w1 = dw / nC, om = 2 * Math.PI / 4.5;
+      octx.drawImage(cell, 0, 0, SPR.w, ys, -dw / 2, y0, dw, ty + 0.6);
+      for (let q = 0; q < nC; q++) { const k = 2 * (q + 0.5) / nC - 1, ed = Math.max(0, (Math.abs(k) - 0.28) / 0.72), late = 1.0 + 0.9 * ed + (k > 0 ? 0.45 : 0);
+        const dy = bed.lid * dh * 0.040 * Math.pow(ed, 1.3) * (Math.sin(simT * om - late) + 0.3 * Math.sin(simT * om * 1.7 + 1 - late));
+        octx.drawImage(cell, q * cw, ys, cw, hs, -dw / 2 + q * w1, y0 + ty, w1 + 0.6, th + dy); }
+    }
     octx.restore();
     if (false) { octx.save(); octx.translate(jf.x, jf.y); octx.rotate(jf.a);     // no frog-leg corners any more  // Daddy 12/22 19:31: soften the 2 "frog-leg" corners (rim flaring out at both sides)
       const gx = octx.createLinearGradient(-dw / 2, 0, dw / 2, 0);
@@ -1196,9 +1210,9 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
         dc_.drawImage(z, 0, 0, shD.width, shD.height); dc_.globalCompositeOperation = 'source-atop'; dc_.globalAlpha = 1 - Math.min(1, br); dc_.fillStyle = '#030a1c'; dc_.fillRect(0, 0, shD.width, shD.height);
         ctx.globalAlpha = Math.min(1, bed.lid); ctx.drawImage(shD, sb_.x, sb_.y, sb_.w, sb_.h); }
       // Daddy 12/22 23:14 / 12/23 07:39: asleep -> 2-3 little 4-point stars twinkle under the lid (like the diamond's), offbeat; stars only
-      if (front && bed.lid > 0.3) { const SP = window.__starPos || [[0.33, 0.445, 0], [0.51, 0.425, 0.37], [0.68, 0.45, 0.71]];
+      if (front && bed.lid > 0.3) { const SP = window.__starPos || [[0.33, 0.445, 0], [0.51, 0.425, 0.37], [0.68, 0.45, 0.71], [0.17, 0.38, 0.15, 1.5], [0.36, 0.25, 0.55, 1.4], [0.50, 0.15, 0.82, 1.8], [0.64, 0.25, 0.28, 1.7], [0.84, 0.37, 0.64, 1.6]];   // Daddy 12/30: the last five bling along the lid
         SP.forEach((p) => { const a2 = Math.pow(Math.max(0, Math.sin(2 * Math.PI * (simT / 4 + p[2]))), 6) * Math.min(1, (bed.lid - 0.3) / 0.4); if (a2 < 0.02) return;
-          const x = sb_.x + sb_.w * p[0], y = sb_.y + sb_.h * p[1], Ls = sb_.w * 0.024 * (0.5 + a2);
+          const x = sb_.x + sb_.w * p[0], y = sb_.y + sb_.h * p[1], Ls = sb_.w * 0.024 * (0.5 + a2) * (p[3] || 1);
           ctx.save(); ctx.globalAlpha = a2; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.shadowColor = '#bff3ff'; ctx.shadowBlur = Ls * 0.8;
           ctx.beginPath(); ctx.moveTo(x, y - Ls); ctx.lineTo(x + Ls * .16, y); ctx.lineTo(x, y + Ls); ctx.lineTo(x - Ls * .16, y); ctx.closePath(); ctx.fill();
           ctx.beginPath(); ctx.moveTo(x - Ls, y); ctx.lineTo(x, y - Ls * .16); ctx.lineTo(x + Ls, y); ctx.lineTo(x, y + Ls * .16); ctx.closePath(); ctx.fill(); ctx.restore(); }); }
