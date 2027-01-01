@@ -147,6 +147,12 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   @media (min-aspect-ratio: 11/10) and (min-width: 700px) {   /* Daddy 12/17: landscape -> card on the right side */
     .dock { left: auto; right: calc(env(safe-area-inset-right, 0px) + 16px); top: calc(50% + 34px); bottom: auto; transform: translateY(-50%); width: min(440px, 44vw); max-height: calc(100vh - 84px); overflow-y: auto; }   /* Daddy 12/25 16:58: never slide up over the top bar on short windows */
   }
+  /* Daddy 1/1/2027 15:23: two columns, learning on one side and playing on the other; small phones see everything without scrolling */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border: 1px solid var(--line); border-radius: 18px; background: rgba(6, 22, 34, .72); pointer-events: auto; }
+  .two a { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border-radius: 14px; color: #e8f6ff; font-weight: 700; font-size: 18px; text-decoration: none; }
+  .two a.on { background: #ffd46b; color: #3a2400; } .two a:not(.on) { background: rgba(77, 208, 225, .18); } .two a:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
+  @media (max-width: 480px) { .modes { flex-wrap: nowrap; gap: 5px; } .modes .chip { font-size: 14px; padding: 6px 0; flex: 1 1 0; white-space: nowrap; text-align: center; } }
+  @media (max-width: 480px) and (max-height: 740px) { .dock { gap: 7px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); } .card { padding: 9px 12px 10px; gap: 7px; } .two a { min-height: 40px; font-size: 16px; } .say { font-size: 14px; } .key { height: 42px; } }
 </style>
 
 <canvas id="sea" aria-label="A glowing blue jellyfish with a smiling face swimming in the sea"></canvas>
@@ -167,6 +173,7 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
 <div class="tblbar"><button class="chip" id="tblPlay" type="button">&#9654; Đọc</button><button class="chip" id="tblClose" type="button">Đóng</button></div>
 </div></div><div class="housep" id="clipp" hidden><div class="box"><h3>&#x1F3AC; Ocean Math Clips</h3><div id="clipList" style="display:grid;gap:10px;max-height:44vh;overflow-y:auto"></div><video id="clipVid" controls playsinline preload="none" style="width:100%;border-radius:14px;display:none;background:#021018"></video><button class="chip" id="cClose" type="button">Close</button></div></div><div class="housep" id="housep" hidden><div class="box"><h3>&#x1F3E0; Gem's House</h3><button class="opt" id="hShell" type="button"><img id="hShellImg" alt=""><div><b>Pearl Shell</b><span>Gem's first home</span></div></button><button class="opt" id="hFash" type="button"><img id="hFashImg" alt=""><div><b>FashionGem House</b><span id="hFashTxt"></span></div></button><button class="opt" id="hD_mush" type="button"><img id="hD_mushImg" alt=""><div><b>Glow Mushroom</b><span id="hD_mushTxt"></span></div></button><button class="opt" id="hD_shells" type="button"><img id="hD_shellsImg" alt=""><div><b>Sea Shells</b><span id="hD_shellsTxt"></span></div></button><button class="opt" id="hD_star" type="button"><img id="hD_starImg" alt=""><div><b>Starfish</b><span id="hD_starTxt"></span></div></button><button class="opt" id="hD_star2" type="button"><img id="hD_star2Img" alt=""><div><b>Sunny Starfish</b><span id="hD_star2Txt"></span></div></button><button class="opt" id="hD_scallop" type="button"><img id="hD_scallopImg" alt=""><div><b>Scallop & Pearl</b><span id="hD_scallopTxt"></span></div></button><button class="opt" id="hD_snail" type="button"><img id="hD_snailImg" alt=""><div><b>Moon Snail Shell</b><span id="hD_snailTxt"></span></div></button><button class="opt" id="hD_coral" type="button"><img id="hD_coralImg" alt=""><div><b>Pink Coral</b><span id="hD_coralTxt"></span></div></button><button class="opt" id="hD_coral2" type="button"><img id="hD_coral2Img" alt=""><div><b>Purple Coral</b><span id="hD_coral2Txt"></span></div></button><div style="text-align:center"><p id="ebNote" style="margin:0;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,213,120,.55);background:rgba(255,213,120,.10);color:#ffe9b8;font-size:14px;line-height:1.45"></p><button class="chip" id="hClose" type="button">Close</button></div></div></div>
 <div class="dock">
+  <nav class="two" aria-label="Math or games"><a class="on" aria-current="page" id="twoM">&#x1F4D8; Math</a><a id="gameBtn" href="https://theoceanshiddengem.com/games/">&#x1F3AE; Games</a></nav>
   <div class="modes" role="group" aria-label="Mode">
     <button class="chip" id="mSwim" type="button" aria-pressed="false">Swim</button>
     <button class="chip" id="mEasy" type="button" aria-pressed="true">Math 1</button>
@@ -1392,6 +1399,11 @@ body:has(#ogCard.show) #ogDia { opacity: 0; transition: opacity .1s; }  /* Daddy
   };
   place(); try { mq.addEventListener('change', place); } catch (e) { mq.addListener(place); }
 })();
+
+/* 1/1/2027: the sea games, one tap from the math. The family's own copy (opened once with ?han) goes in with every game open */
+(function () { var f = /[?&]han\b/.test(location.search); try { if (f) localStorage.setItem('ohg_han', '1'); else f = localStorage.getItem('ohg_han') === '1'; } catch (e) { } if (f) document.getElementById('gameBtn').href += '?han';
+  function words() { var v = 'en'; try { v = localStorage.getItem('ohg_lang') || (/^vi/i.test(navigator.language) ? 'vi' : 'en'); } catch (e) { } document.getElementById('twoM').textContent = v === 'vi' ? '\u{1F4D8} H\u1ECDc To\u00E1n' : '\u{1F4D8} Math'; document.getElementById('gameBtn').textContent = v === 'vi' ? '\u{1F3AE} Ch\u01A1i Game' : '\u{1F3AE} Games'; }
+  words(); document.querySelectorAll('#tblLang button, #appLang button').forEach(function (b) { b.addEventListener('click', function () { setTimeout(words, 0); }); }); })();
 </script>
 </body>
 </html>
