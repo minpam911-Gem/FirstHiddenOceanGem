@@ -1,0 +1,31 @@
+name: OceanGemMath iPhone and iPad
+on:
+  push: {branches: [ios-app]}
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack
+        run: cat app.zip.* > app.zip && unzip -q app.zip -d work && mkdir -p work/App/web/math/clips && cp clips/* work/App/web/math/clips/ && cp gem_sheet_v1.jpg work/App/web/math/ && ls work/App
+      - name: Make the project
+        run: brew install xcodegen && cd work/App && xcodegen && xcodebuild -version
+      - name: Build for the simulator
+        run: cd work/App && xcodebuild -project OceanGemMath.xcodeproj -scheme OceanGemMath -sdk iphonesimulator -configuration Release -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build | tail -40
+      - name: Run on iPhone and iPad
+        run: |
+          mkdir -p shots; APP=$(find work/App/dd -name OceanGemMath.app -type d | head -1)
+          du -sh "$APP"; ls "$APP" "$APP/web"
+          for K in "iPhone.*Pro Max" "iPad Pro 13"; do
+            ID=$(xcrun simctl list devices available | grep -E "$K" | head -1 | grep -oE '[0-9A-F-]{36}'); N=$(echo $K | cut -c1-4)
+            xcrun simctl boot $ID; xcrun simctl bootstatus $ID
+            xcrun simctl install $ID "$APP"; xcrun simctl launch $ID com.theoceanshiddengem.oceangemmath
+            sleep 40; xcrun simctl io $ID screenshot shots/$N.png; sleep 6; xcrun simctl io $ID screenshot shots/$N-2.png
+            xcrun simctl shutdown $ID
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: shots, path: shots}
